@@ -4,6 +4,7 @@ import { loadHistory, saveHistoryRecord } from './utils/historyStorage'
 import ResultsSummary from './components/ResultsSummary'
 import WORD_POOL from './data/wordPool'
 import QUOTE_POOL from './data/quotePool'
+import TYPING_LESSONS from './data/typingLessons'
 import { Analytics } from '@vercel/analytics/react'
 
 
@@ -51,6 +52,18 @@ function generateText(length = 200) {
   } while (recentSet.has(nextIndex))
   
   return nextIndex  
+}
+
+function generateOpeningQuoteIndex(recentQuoteIndexes = []) {
+  const openingIndexes = QUOTE_POOL
+    .map((quote, index) => (quote.opening ? index : null))
+    .filter((index) => index !== null)
+
+  const recentSet = new Set(recentQuoteIndexes)
+  const unusedIndexes = openingIndexes.filter((index) => !recentSet.has(index))
+  const choices = unusedIndexes.length > 0 ? unusedIndexes : openingIndexes
+
+  return choices[Math.floor(Math.random() * choices.length)]
 }
 
 
@@ -145,21 +158,29 @@ function App() {
   // ===========================
   // STATE
   // ===========================
+  const initialQuoteIndex = useMemo(() => generateOpeningQuoteIndex([]), [])
+
   const [time, setTime] = useState(0)
   const [feedbackType, setFeedbackType] = useState('general')
   const [feedbackMessage, setFeedbackMessage] = useState('')  
   const [feedbackStatus, setFeedbackStatus] = useState('idle')
+  const [feedbackOpen, setFeedbackOpen] = useState(false)
   const [isRunning, setIsRunning] = useState(false)
   const [duration, setDuration] = useState(60)
   const [isFinished, setIsFinished] = useState(false)
-  const [mode, setMode] = useState('words')
+  const [mode, setMode] = useState('quotes')
+  const [lessonSectionIndex, setLessonSectionIndex] = useState(0)
+  const [lessonIndex, setLessonIndex] = useState(0)
+  const [highestUnlockedSection, setHighestUnlockedSection] = useState(() => {
+    const saved = Number(localStorage.getItem('peacekeys-lesson-progress') || 0)
+    return Number.isFinite(saved) ? Math.min(saved, TYPING_LESSONS.length - 1) : 0
+  })
   const [renderWordIndex, setRenderWordIndex] = useState(WORDS_PER_LINE)
-  const [text, setText] = useState(() => generateText())
+  const [text, setText] = useState(() => QUOTE_POOL[initialQuoteIndex].text)
   const [cursor, setCursor] = useState(0)
   const [typed, setTyped] = useState([])
   const [mistakes, setMistakes] = useState(0)
   const [history, setHistory] = useState([])
-  const initialQuoteIndex = generateQuoteIndex([])
 
   const [currentQuote, setCurrentQuote] = useState(() => QUOTE_POOL[initialQuoteIndex])
   const [recentQuoteIndexes, setRecentQuoteIndexes] = useState([initialQuoteIndex])
@@ -255,32 +276,37 @@ function App() {
   }, [])
 
   useEffect(() => {
-    if (!isRunning) return
+    if (!isRunning || mode === 'lessons') return
 
     const interval = setInterval(() => {
       setTime((t) => t + 1)
     }, 1000)
 
     return () => clearInterval(interval)
-  }, [isRunning])
+  }, [isRunning, mode])
 
   useEffect(() => {
-    if (time >= duration && isRunning) {
+    if (mode !== 'lessons' && time >= duration && isRunning) {
       setIsRunning(false)
       setIsFinished(true)
     }
-  }, [time, duration, isRunning])
+  }, [time, duration, isRunning, mode])
 
   useEffect(() => {
-    if (!isRunning) return
+    if (!isRunning || mode === 'lessons') return
     if (accuracy < 15 && wpm > 150) {
       setIsRunning(false)
       setIsFinished(true)
     }
-  }, [accuracy, wpm, isRunning])
+  }, [accuracy, wpm, isRunning, mode])
 
   useEffect(() => {
     if (!isFinished || resultSaved) return
+
+    if (mode === 'lessons') {
+      setResultSaved(true)
+      return
+    }
 
     const newRecord = {
       id: crypto.randomUUID(),
@@ -300,7 +326,18 @@ function App() {
       })
 
     setResultSaved(true)
-  }, [isFinished, resultSaved, mode, duration, wpm, accuracy])
+  }, [isFinished, resultSaved, mode, duration, time, wpm, accuracy])
+
+  useEffect(() => {
+    if (!feedbackOpen) return
+
+    const handleEscape = (event) => {
+      if (event.key === 'Escape') setFeedbackOpen(false)
+    }
+
+    window.addEventListener('keydown', handleEscape)
+    return () => window.removeEventListener('keydown', handleEscape)
+  }, [feedbackOpen])
 
   // ===========================
   // HANDLERS / ACTIONS
@@ -377,7 +414,41 @@ function App() {
     [isFinished, isRunning, charsBeforeLine0, text, cursor]
   )
 
-  const restartTest = useCallback((nextMode = mode) => {
+  const restartTest = useCallback((nextMode = mode, _options = {}) => {
+    setTime(0)
+    setResultSaved(false)
+    setIsRunning(false)
+    setIsFinished(false)
+    setFeedbackOpen(false)
+    setCursor(0)
+    setTyped([])
+    setMistakes(0)
+    setRenderWordIndex(WORDS_PER_LINE)
+    
+    if (nextMode === 'quotes') {
+      const nextQuoteIndex = generateOpeningQuoteIndex(recentQuoteIndexes)
+      const nextQuote = QUOTE_POOL[nextQuoteIndex]
+
+      setCurrentQuote(nextQuote)
+      setText(nextQuote.text)
+      setRecentQuoteIndexes((prev) => [...prev, nextQuoteIndex].slice(-6))
+    } else if (nextMode === 'lessons') {
+      setText(TYPING_LESSONS[lessonSectionIndex].lessons[lessonIndex].text)
+    } else {
+      setText(generateText())
+    }
+  }, [mode, recentQuoteIndexes, lessonSectionIndex, lessonIndex])
+  
+
+  const handleModeChange = useCallback((nextMode) => {
+    setMode(nextMode)
+    restartTest(nextMode)
+  }, [restartTest])
+
+  const chooseLesson = useCallback((sectionIndex, nextLessonIndex = 0) => {
+    setLessonSectionIndex(sectionIndex)
+    setLessonIndex(nextLessonIndex)
+    setMode('lessons')
     setTime(0)
     setResultSaved(false)
     setIsRunning(false)
@@ -386,24 +457,26 @@ function App() {
     setTyped([])
     setMistakes(0)
     setRenderWordIndex(WORDS_PER_LINE)
-    
-    if (nextMode === 'quotes') {
-      const nextQuoteIndex = generateQuoteIndex(recentQuoteIndexes)
-      const nextQuote = QUOTE_POOL[nextQuoteIndex]
+    setText(TYPING_LESSONS[sectionIndex].lessons[nextLessonIndex].text)
+  }, [])
 
-      setCurrentQuote(nextQuote)
-      setText(nextQuote.text)
-      setRecentQuoteIndexes((prev) => [...prev, nextQuoteIndex].slice(-6))
-    } else {
-      setText(generateText())
+  const advanceLesson = useCallback(() => {
+    const section = TYPING_LESSONS[lessonSectionIndex]
+    if (lessonIndex + 1 < section.lessons.length) {
+      chooseLesson(lessonSectionIndex, lessonIndex + 1)
+      return
     }
-  }, [mode, recentQuoteIndexes])
-  
 
-  const handleModeChange = useCallback((nextMode) => {
-    setMode(nextMode)
-    restartTest(nextMode)
-  }, [restartTest])
+    if (lessonSectionIndex < TYPING_LESSONS.length - 1) {
+      const nextUnlocked = lessonSectionIndex + 1
+      setHighestUnlockedSection((previous) => {
+        const next = Math.max(previous, nextUnlocked)
+        localStorage.setItem('peacekeys-lesson-progress', String(next))
+        return next
+      })
+      chooseLesson(nextUnlocked, 0)
+    }
+  }, [lessonSectionIndex, lessonIndex, chooseLesson])
 // ===========================
 // RENDER
 // ===========================
@@ -417,7 +490,60 @@ function App() {
         </div>
       </header>
 
-        
+        <div className="controls">
+          {!isRunning && (
+            <>
+              <button
+                className={mode === 'words' ? 'is-active' : ''}
+                onClick={() => handleModeChange('words')}
+              >
+                Word Mode
+              </button>
+
+              <button
+                className={mode === 'quotes' ? 'is-active' : ''}
+                onClick={() => handleModeChange('quotes')}
+              >
+                Daily Clarity
+              </button>
+
+              <button
+                className={mode === 'lessons' ? 'is-active' : ''}
+                onClick={() => handleModeChange('lessons')}
+              >
+                Typing Lessons
+              </button>
+
+              {mode !== 'lessons' && (
+                <>
+                  <button
+                    className={duration === 30 ? 'is-active' : ''}
+                    onClick={() => {
+                      setDuration(30)
+                      restartTest()
+                    }}
+                  >
+                    30s
+                  </button>
+
+                  <button
+                    className={duration === 60 ? 'is-active' : ''}
+                    onClick={() => {
+                      setDuration(60)
+                      restartTest()
+                    }}
+                  >
+                    60s
+                  </button>
+                </>
+              )}
+            </>
+          )}
+
+          <button onClick={() => restartTest()}>
+            Restart
+          </button>
+        </div>
 
         <input
           ref={inputRef}
@@ -433,6 +559,47 @@ function App() {
           isFinished={isFinished}
         />
 
+        {mode === 'lessons' && (
+          <section className="lesson-panel" onClick={(e) => e.stopPropagation()}>
+            <div className="lesson-heading">
+              <div>
+                <span className="lesson-eyebrow">
+                  Section {lessonSectionIndex + 1} of {TYPING_LESSONS.length}
+                </span>
+                <h2>{TYPING_LESSONS[lessonSectionIndex].title}</h2>
+              </div>
+              {isFinished && (
+                <button type="button" className="lesson-next" onClick={advanceLesson}>
+                  {lessonSectionIndex === TYPING_LESSONS.length - 1 &&
+                  lessonIndex === TYPING_LESSONS[lessonSectionIndex].lessons.length - 1
+                    ? 'Finish'
+                    : 'Continue'}
+                </button>
+              )}
+            </div>
+            <p className="lesson-description">
+              {TYPING_LESSONS[lessonSectionIndex].description}
+            </p>
+            <div className="lesson-map" aria-label="Typing lesson sections">
+              {TYPING_LESSONS.map((section, index) => (
+                <button
+                  type="button"
+                  key={section.title}
+                  className={`${index === lessonSectionIndex ? 'is-current' : ''} ${
+                    index > highestUnlockedSection ? 'is-locked' : ''
+                  }`}
+                  disabled={index > highestUnlockedSection}
+                  onClick={() => chooseLesson(index, 0)}
+                  title={index > highestUnlockedSection ? 'Complete the previous sections to unlock' : section.title}
+                >
+                  <span>{index + 1}</span>
+                  {section.title}
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
+
         {mode === 'quotes' && currentQuote && isFinished && (
           <div className="quote-meta">
             <span className="quote-source">
@@ -447,11 +614,11 @@ function App() {
     
         {isRunning && (
           <div className="test-timer">
-            Time: {duration -time}s
+            {mode === 'lessons' ? `Lesson in progress · ${time}s` : `Time: ${duration -time}s`}
           </div>
         )}
       
-        <section className={`history-panel ${isRunning ? 'history-hidden' : ''}`}>
+        <section className={`history-panel ${isRunning || mode === 'lessons' ? 'history-hidden' : ''}`}>
           <h2>Stats</h2>
 
           <div className="top-stats-row">
@@ -505,102 +672,87 @@ function App() {
           )}
         </section>
       
-        {isFinished && (
-          <section
-            className="feedback-panel"
-            onClick={(e) => e.stopPropagation()}
-          >
-        
-            <h2>Express Yourself!</h2>
-            <p className="feedback-copy">
-              Be a contributor and help us grow. Share your thoughts or suggest a quote from someone who inspires you! 
-            </p>
+        {isFinished && mode !== 'lessons' && (
+          <>
+            <button
+              type="button"
+              className="feedback-launcher"
+              aria-expanded={feedbackOpen}
+              aria-controls="feedback-panel"
+              onClick={() => setFeedbackOpen((open) => !open)}
+            >
+              {feedbackOpen ? 'Close feedback' : 'Express Yourself'}
+            </button>
 
-            <form className="feedback-form" onSubmit={handleFeedbackSubmit}>
-              <label>
-                <span>Type</span>
-                <select
-                  value={feedbackType}
-                  onChange={(e) => setFeedbackType(e.target.value)}
-                >
-                  <option value="general">General Feedback</option>
-                  <option value="bug">Bug Report</option>
-                  <option value="idea">Idea</option>
-                </select>
-              </label>
+            {feedbackOpen && (
+              <section
+                id="feedback-panel"
+                className="feedback-panel"
+                role="dialog"
+                aria-label="Express Yourself feedback"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="feedback-panel-heading">
+                  <h2>Express Yourself!</h2>
+                  <button
+                    type="button"
+                    className="feedback-close"
+                    aria-label="Close feedback"
+                    onClick={() => setFeedbackOpen(false)}
+                  >
+                    ×
+                  </button>
+                </div>
+                <p className="feedback-copy">
+                  Be a contributor and help us grow. Share your thoughts or suggest a quote from someone who inspires you!
+                </p>
 
-              <label>
-                <span>Message</span>
-                <textarea
-                  value={feedbackMessage}
-                  onChange={(e) => setFeedbackMessage(e.target.value)}
-                  placeholder="What could improve? Suggest a quote to add. Help make your experience better!"
-                  rows={3}
-                />
-              </label>              
-            
-              <button type="submit">Send Feedback</button>
+                <form className="feedback-form" onSubmit={handleFeedbackSubmit}>
+                  <label>
+                    <span>Type</span>
+                    <select
+                      value={feedbackType}
+                      onChange={(e) => setFeedbackType(e.target.value)}
+                    >
+                      <option value="general">General Feedback</option>
+                      <option value="bug">Bug Report</option>
+                      <option value="idea">Idea</option>
+                    </select>
+                  </label>
 
-              {feedbackStatus === 'sending' && (
-                <p className="feedback-sending">Sending feedback</p>
-              )}
+                  <label>
+                    <span>Message</span>
+                    <textarea
+                      value={feedbackMessage}
+                      onChange={(e) => setFeedbackMessage(e.target.value)}
+                      placeholder="What could improve? Suggest a quote to add."
+                      rows={3}
+                    />
+                  </label>
 
-              {feedbackStatus === 'success' && (
-                <p className="feedback-success">Thanks for sharing your feedback.</p>
-              )}
+                  <button type="submit">Send Feedback</button>
 
-              {feedbackStatus === 'error' && (
-                <p className="feedback-error">Please enter a message.</p>
-              )}
+                  {feedbackStatus === 'sending' && (
+                    <p className="feedback-sending">Sending feedback</p>
+                  )}
 
-              {feedbackStatus === 'submit-error' && (
-                <p className="feedback-error">Feedback was not sent. Please try again.</p>
-              )}            
-            </form>
-          </section>
+                  {feedbackStatus === 'success' && (
+                    <p className="feedback-success">Thanks for sharing your feedback.</p>
+                  )}
+
+                  {feedbackStatus === 'error' && (
+                    <p className="feedback-error">Please enter a message.</p>
+                  )}
+
+                  {feedbackStatus === 'submit-error' && (
+                    <p className="feedback-error">Feedback was not sent. Please try again.</p>
+                  )}
+                </form>
+              </section>
+            )}
+          </>
         )}
         
-      
-        <div className="controls">
-          {!isRunning && (
-            <>
-              <button 
-                className={mode === 'words' ? 'is-active' : ''}
-                onClick={() => handleModeChange('words')}
-              >
-                Word Mode
-              </button>
-                         
-                
-              <button 
-                className={mode === 'quotes' ? 'is-active' : ''}
-                 onClick={() => handleModeChange('quotes')}
-              >
-                Stoic Mode
-              </button>
-
-              <button 
-                className={duration === 30 ? 'is-active' : ''}
-                onClick={() => {
-                  setDuration(30)
-                  restartTest()
-                }}                
-              >
-                30s
-              </button>
-
-              <button 
-                className={duration === 60 ? 'is-active' : ''}
-                onClick={() => {
-                  setDuration(60)
-                  restartTest()
-                }}
-              >60s</button>
-            </>
-          )}
-
-          <button onClick={() => restartTest()}>Restart</button>
-        </div>
         <Analytics />
       </div>
     </div>

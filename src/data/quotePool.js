@@ -1,5 +1,23 @@
 const QUOTE_POOL = [
   {
+    text: 'Let the peace of God guide your heart, and let gratitude shape the way you meet each challenge and opportunity.',
+    author: 'Colossians',
+    source: 'Bible',
+    opening: true,
+  },
+  {
+    text: 'Settle on the type of person you want to be and stick to it, whether alone or in company, and let every action serve that good purpose.',
+    author: 'Marcus Aurelius',
+    source: 'Meditations',
+    opening: true,
+  },
+  {
+    text: 'Happiness and freedom begin with a clear understanding of one principle: some things are within our control and some things are not.',
+    author: 'Epictetus',
+    source: 'Enchiridion',
+    opening: true,
+  },
+  {
     text: 'To direct your thoughts to what is said. To focus the mind on what happens and what makes it happen.',
     author: 'Marcus Aurelius',
     source: 'Meditations',

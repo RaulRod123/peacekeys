@@ -5,6 +5,12 @@ import ResultsSummary from './components/ResultsSummary'
 import WORD_POOL from './data/wordPool'
 import QUOTE_POOL from './data/quotePool'
 import TYPING_LESSONS from './data/typingLessons'
+import {
+  LESSON_PROGRESS_KEY,
+  evaluateLessonRun,
+  getLessonChallenge,
+  loadLessonProgress,
+} from './utils/lessonProgress'
 import { Analytics } from '@vercel/analytics/react'
 
 
@@ -180,7 +186,10 @@ function App() {
   const [cursor, setCursor] = useState(0)
   const [typed, setTyped] = useState([])
   const [mistakes, setMistakes] = useState(0)
+  const [correctionCount, setCorrectionCount] = useState(0)
   const [history, setHistory] = useState([])
+  const [lessonProgress, setLessonProgress] = useState(() => loadLessonProgress())
+  const [lessonResult, setLessonResult] = useState(null)
 
   const [currentQuote, setCurrentQuote] = useState(() => QUOTE_POOL[initialQuoteIndex])
   const [recentQuoteIndexes, setRecentQuoteIndexes] = useState([initialQuoteIndex])
@@ -202,7 +211,8 @@ function App() {
     const accuracyLocal =
       totalAttempts > 0 ? Math.round((correctChars / totalAttempts) * 100) : 100
 
-    const minutes = time / 60
+    const elapsedSeconds = Math.max(time, 1)
+    const minutes = elapsedSeconds / 60
     const wpmLocal =
       minutes > 0 ? Math.round((correctChars / 5) / minutes) : 0
 
@@ -256,6 +266,10 @@ function App() {
   }, [])
 
   useEffect(() => {
+    inputRef.current?.focus()
+  }, [isFinished])
+
+  useEffect(() => {
     let isMounted = true
 
     loadHistory()
@@ -276,14 +290,14 @@ function App() {
   }, [])
 
   useEffect(() => {
-    if (!isRunning || mode === 'lessons') return
+    if (!isRunning) return
 
     const interval = setInterval(() => {
       setTime((t) => t + 1)
     }, 1000)
 
     return () => clearInterval(interval)
-  }, [isRunning, mode])
+  }, [isRunning])
 
   useEffect(() => {
     if (mode !== 'lessons' && time >= duration && isRunning) {
@@ -304,6 +318,38 @@ function App() {
     if (!isFinished || resultSaved) return
 
     if (mode === 'lessons') {
+      const challenge = getLessonChallenge(lessonSectionIndex)
+      const run = {
+        accuracy,
+        wpm,
+        corrections: correctionCount,
+        duration: Math.max(time, 1),
+      }
+      const result = evaluateLessonRun(challenge, run)
+      const lessonKey = `${lessonSectionIndex}-${lessonIndex}`
+
+      setLessonResult({ ...result, run, challenge })
+      setLessonProgress((previous) => {
+        const previousRun = previous.runs[lessonKey]
+        const isBetter =
+          !previousRun ||
+          wpm > previousRun.wpm ||
+          (wpm === previousRun.wpm && accuracy > previousRun.accuracy)
+
+        const nextRuns = isBetter
+          ? { ...previous.runs, [lessonKey]: run }
+          : previous.runs
+        const existingBadges = previous.badges[lessonKey] || []
+        const earnedBadges = [
+          ...(existingBadges.includes('completion') || result.passed ? ['completion'] : []),
+          ...(existingBadges.includes('perfect') || result.perfect ? ['perfect'] : []),
+          ...(existingBadges.includes('mastery') || result.mastery ? ['mastery'] : []),
+        ]
+        const badges = { ...previous.badges, [lessonKey]: [...new Set(earnedBadges)] }
+        const next = { runs: nextRuns, badges }
+        localStorage.setItem(LESSON_PROGRESS_KEY, JSON.stringify(next))
+        return next
+      })
       setResultSaved(true)
       return
     }
@@ -326,7 +372,25 @@ function App() {
       })
 
     setResultSaved(true)
-  }, [isFinished, resultSaved, mode, duration, time, wpm, accuracy])
+  }, [isFinished, resultSaved, mode, duration, time, wpm, accuracy, lessonSectionIndex, lessonIndex, correctionCount])
+
+  useEffect(() => {
+    if (mode !== 'lessons') return
+
+    const section = TYPING_LESSONS[lessonSectionIndex]
+    const sectionComplete = section.lessons.every((_, index) =>
+      lessonProgress.badges[`${lessonSectionIndex}-${index}`]?.includes('completion')
+    )
+
+    if (!sectionComplete) return
+
+    const nextUnlocked = Math.min(lessonSectionIndex + 1, TYPING_LESSONS.length - 1)
+    setHighestUnlockedSection((previous) => {
+      const next = Math.max(previous, nextUnlocked)
+      localStorage.setItem('peacekeys-lesson-progress', String(next))
+      return next
+    })
+  }, [lessonProgress, lessonSectionIndex, mode])
 
   useEffect(() => {
     if (!feedbackOpen) return
@@ -376,15 +440,49 @@ function App() {
     }
  }, [feedbackType, feedbackMessage])
 
+  const restartTest = useCallback((nextMode = mode, _options = {}) => {
+    setTime(0)
+    setResultSaved(false)
+    setIsRunning(false)
+    setIsFinished(false)
+    setFeedbackOpen(false)
+    setCursor(0)
+    setTyped([])
+    setMistakes(0)
+    setCorrectionCount(0)
+    setLessonResult(null)
+    setRenderWordIndex(WORDS_PER_LINE)
+    
+    if (nextMode === 'quotes') {
+      const nextQuoteIndex = generateOpeningQuoteIndex(recentQuoteIndexes)
+      const nextQuote = QUOTE_POOL[nextQuoteIndex]
+
+      setCurrentQuote(nextQuote)
+      setText(nextQuote.text)
+      setRecentQuoteIndexes((prev) => [...prev, nextQuoteIndex].slice(-6))
+    } else if (nextMode === 'lessons') {
+      setText(TYPING_LESSONS[lessonSectionIndex].lessons[lessonIndex].text)
+    } else {
+      setText(generateText())
+    }
+  }, [mode, recentQuoteIndexes, lessonSectionIndex, lessonIndex])
+
   const handleKeyDown = useCallback(
     (e) => {
-      if (isFinished) return
+      if (isFinished) {
+        if (e.key !== 'Enter' && (!isTypingKey(e.key) || e.key === 'Backspace')) return
+        e.preventDefault()
+        restartTest(mode)
+        inputRef.current?.focus()
+        return
+      }
       if (!isTypingKey(e.key)) return
 
       if (!isRunning) setIsRunning(true)
 
       if (e.key === 'Backspace') {
         e.preventDefault()
+        if (cursor > charsBeforeLine0) setCorrectionCount((count) => count + 1)
 
         setCursor((c) => {
           const next = Math.max(charsBeforeLine0, c - 1)
@@ -411,33 +509,8 @@ function App() {
         return next
       })
     },
-    [isFinished, isRunning, charsBeforeLine0, text, cursor]
+    [isFinished, isRunning, charsBeforeLine0, text, cursor, mode, restartTest]
   )
-
-  const restartTest = useCallback((nextMode = mode, _options = {}) => {
-    setTime(0)
-    setResultSaved(false)
-    setIsRunning(false)
-    setIsFinished(false)
-    setFeedbackOpen(false)
-    setCursor(0)
-    setTyped([])
-    setMistakes(0)
-    setRenderWordIndex(WORDS_PER_LINE)
-    
-    if (nextMode === 'quotes') {
-      const nextQuoteIndex = generateOpeningQuoteIndex(recentQuoteIndexes)
-      const nextQuote = QUOTE_POOL[nextQuoteIndex]
-
-      setCurrentQuote(nextQuote)
-      setText(nextQuote.text)
-      setRecentQuoteIndexes((prev) => [...prev, nextQuoteIndex].slice(-6))
-    } else if (nextMode === 'lessons') {
-      setText(TYPING_LESSONS[lessonSectionIndex].lessons[lessonIndex].text)
-    } else {
-      setText(generateText())
-    }
-  }, [mode, recentQuoteIndexes, lessonSectionIndex, lessonIndex])
   
 
   const handleModeChange = useCallback((nextMode) => {
@@ -456,11 +529,15 @@ function App() {
     setCursor(0)
     setTyped([])
     setMistakes(0)
+    setCorrectionCount(0)
+    setLessonResult(null)
     setRenderWordIndex(WORDS_PER_LINE)
     setText(TYPING_LESSONS[sectionIndex].lessons[nextLessonIndex].text)
   }, [])
 
   const advanceLesson = useCallback(() => {
+    if (!lessonResult?.passed) return
+
     const section = TYPING_LESSONS[lessonSectionIndex]
     if (lessonIndex + 1 < section.lessons.length) {
       chooseLesson(lessonSectionIndex, lessonIndex + 1)
@@ -468,15 +545,9 @@ function App() {
     }
 
     if (lessonSectionIndex < TYPING_LESSONS.length - 1) {
-      const nextUnlocked = lessonSectionIndex + 1
-      setHighestUnlockedSection((previous) => {
-        const next = Math.max(previous, nextUnlocked)
-        localStorage.setItem('peacekeys-lesson-progress', String(next))
-        return next
-      })
-      chooseLesson(nextUnlocked, 0)
+      chooseLesson(lessonSectionIndex + 1, 0)
     }
-  }, [lessonSectionIndex, lessonIndex, chooseLesson])
+  }, [lessonSectionIndex, lessonIndex, chooseLesson, lessonResult])
 // ===========================
 // RENDER
 // ===========================
@@ -540,6 +611,12 @@ function App() {
             </>
           )}
 
+          {mode === 'lessons' && (
+            <button type="button" onClick={() => restartTest('lessons')}>
+              Restart Lesson
+            </button>
+          )}
+
           <button onClick={() => restartTest()}>
             Restart
           </button>
@@ -568,7 +645,7 @@ function App() {
                 </span>
                 <h2>{TYPING_LESSONS[lessonSectionIndex].title}</h2>
               </div>
-              {isFinished && (
+              {isFinished && lessonResult?.passed && (
                 <button type="button" className="lesson-next" onClick={advanceLesson}>
                   {lessonSectionIndex === TYPING_LESSONS.length - 1 &&
                   lessonIndex === TYPING_LESSONS[lessonSectionIndex].lessons.length - 1
@@ -580,6 +657,40 @@ function App() {
             <p className="lesson-description">
               {TYPING_LESSONS[lessonSectionIndex].description}
             </p>
+            <div className="lesson-challenge">
+              <strong>Lesson goal:</strong>{' '}
+              {[
+                `${getLessonChallenge(lessonSectionIndex).accuracy}% accuracy`,
+                getLessonChallenge(lessonSectionIndex).wpm !== null
+                  ? `${getLessonChallenge(lessonSectionIndex).wpm}+ WPM`
+                  : null,
+                getLessonChallenge(lessonSectionIndex).corrections !== null
+                  ? 'no corrections'
+                  : null,
+                getLessonChallenge(lessonSectionIndex).duration !== null
+                  ? `${getLessonChallenge(lessonSectionIndex).duration}s+ sustained time`
+                  : null,
+              ].filter(Boolean).join(' · ')}
+            </div>
+            {lessonResult && (
+              <div className={`lesson-result ${lessonResult.passed ? 'is-passed' : 'is-not-passed'}`}>
+                <div>
+                  <strong>{lessonResult.passed ? 'Lesson complete' : 'Goal not met yet'}</strong>
+                  <span>
+                    {lessonResult.run.accuracy}% accuracy · {lessonResult.run.wpm} WPM ·{' '}
+                    {lessonResult.run.corrections} corrections · {lessonResult.run.duration}s
+                  </span>
+                </div>
+                <div className="lesson-badges" aria-label="Lesson badges">
+                  <span className={lessonResult.passed ? 'earned' : ''}>✚ Complete</span>
+                  <span className={lessonResult.perfect ? 'earned' : ''}>★ Perfect</span>
+                  <span className={lessonResult.mastery ? 'earned' : ''}>✦ Mastery</span>
+                </div>
+                {!lessonResult.passed && (
+                  <button type="button" onClick={() => restartTest('lessons')}>Try again</button>
+                )}
+              </div>
+            )}
             <div className="lesson-map" aria-label="Typing lesson sections">
               {TYPING_LESSONS.map((section, index) => (
                 <button

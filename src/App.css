@@ -570,6 +570,67 @@
   font-size: 13px;
 }
 
+.lesson-challenge {
+  margin-bottom: 10px;
+  color: #60777b;
+  font-size: 13px;
+}
+
+.lesson-result {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px 12px;
+  align-items: center;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(16, 156, 177, 0.08);
+}
+
+.lesson-result.is-not-passed {
+  background: rgba(190, 120, 80, 0.1);
+}
+
+.lesson-result > div:first-child {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.lesson-result > div:first-child span {
+  color: #60777b;
+  font-size: 12px;
+}
+
+.lesson-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.lesson-badges span {
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: #e7ecec;
+  color: #77898c;
+  font-size: 11px;
+}
+
+.lesson-badges span.earned {
+  background: #109cb1;
+  color: #fff;
+}
+
+.lesson-result button {
+  grid-column: 2;
+  border: 1px solid #109cb1;
+  border-radius: 999px;
+  background: #fff;
+  color: #109cb1;
+  padding: 6px 10px;
+  cursor: pointer;
+}
+
 .lesson-next {
   border: none;
   border-radius: 999px;

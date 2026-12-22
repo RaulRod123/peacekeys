@@ -543,6 +543,12 @@
   font-style: normal;
 }
 
+.lesson-panel.is-expanded {
+  max-width: 980px;
+  padding: 18px 20px;
+  box-shadow: 0 12px 35px rgba(16, 156, 177, 0.12);
+}
+
 .lesson-heading {
   display: flex;
   align-items: center;
@@ -646,7 +652,19 @@
   gap: 8px;
 }
 
-.lesson-map button {
+.lesson-map-item {
+  position: relative;
+  min-width: 0;
+  transition: transform 180ms ease;
+}
+
+.lesson-map-item.is-current {
+  z-index: 1;
+  transform: scale(1.06);
+}
+
+.lesson-map-section {
+  width: 100%;
   min-height: 58px;
   border: 1px solid rgba(16, 156, 177, 0.18);
   border-radius: 10px;
@@ -656,22 +674,159 @@
   cursor: pointer;
 }
 
-.lesson-map button span {
+.lesson-map-section > span {
   display: block;
   color: #109cb1;
   font-size: 15px;
   font-weight: 700;
 }
 
-.lesson-map button.is-current {
+.lesson-map-item.is-current .lesson-map-section {
+  min-height: 82px;
   border-color: #109cb1;
   background: rgba(16, 156, 177, 0.08);
   color: #12343c;
 }
 
-.lesson-map button.is-locked {
+.lesson-map-item.is-locked {
   opacity: 0.45;
   cursor: not-allowed;
+}
+
+.lesson-map-item.is-locked .lesson-map-section {
+  cursor: not-allowed;
+}
+
+.lesson-test-dots {
+  position: absolute;
+  top: 7px;
+  left: 7px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  pointer-events: none;
+}
+
+.lesson-test-dots-preview {
+  pointer-events: none;
+}
+
+.lesson-test-dots button.lesson-test-dot {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.lesson-test-dot {
+  width: 9px;
+  height: 9px;
+  min-height: 9px;
+  padding: 0;
+  border: 1px solid #93a8aa;
+  border-radius: 50%;
+  background: #fff;
+  font-size: 0;
+}
+
+.lesson-map-item.is-current .lesson-test-dot {
+  width: 13px;
+  height: 13px;
+  min-height: 13px;
+}
+
+.lesson-test-dot.is-filled {
+  background: #109cb1;
+  border-color: #109cb1;
+}
+
+.lesson-test-dot.is-golden {
+  background: #d8ad32;
+  border-color: #a87908;
+}
+
+.lesson-test-dot.is-current {
+  outline: 1px solid #90ced8;
+  outline-offset: 1px;
+}
+
+.lesson-test-dots button.lesson-test-dot {
+  position: relative;
+  overflow: visible;
+}
+
+.lesson-reward-stars {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.lesson-reward-stars span {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  color: #d8ad32;
+  font-size: 8px;
+  line-height: 1;
+  opacity: 0;
+  animation: lesson-star-burst 900ms ease-out forwards;
+}
+
+.lesson-reward-stars span:nth-child(1) { --star-x: -18px; --star-y: -14px; }
+.lesson-reward-stars span:nth-child(2) { --star-x: 0px; --star-y: -20px; animation-delay: 40ms; }
+.lesson-reward-stars span:nth-child(3) { --star-x: 18px; --star-y: -13px; animation-delay: 80ms; }
+.lesson-reward-stars span:nth-child(4) { --star-x: 16px; --star-y: 12px; animation-delay: 120ms; }
+.lesson-reward-stars span:nth-child(5) { --star-x: 0px; --star-y: 20px; animation-delay: 160ms; }
+.lesson-reward-stars span:nth-child(6) { --star-x: -17px; --star-y: 11px; animation-delay: 200ms; }
+
+@keyframes lesson-star-burst {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.2) rotate(-20deg);
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--star-x)), calc(-50% + var(--star-y))) scale(0.9) rotate(25deg);
+  }
+}
+
+.lesson-section-reward-stars {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+
+.lesson-section-reward-stars > span {
+  position: absolute;
+  color: #d8ad32;
+  font-size: 11px;
+  line-height: 1;
+  opacity: 0;
+  animation: lesson-section-star-burst 1s ease-out forwards;
+}
+
+.lesson-section-reward-stars > span:nth-child(1) { --star-x: -38px; --star-y: -24px; }
+.lesson-section-reward-stars > span:nth-child(2) { --star-x: 0px; --star-y: -38px; animation-delay: 50ms; }
+.lesson-section-reward-stars > span:nth-child(3) { --star-x: 38px; --star-y: -24px; animation-delay: 100ms; }
+.lesson-section-reward-stars > span:nth-child(4) { --star-x: 34px; --star-y: 24px; animation-delay: 150ms; }
+.lesson-section-reward-stars > span:nth-child(5) { --star-x: 0px; --star-y: 38px; animation-delay: 200ms; }
+.lesson-section-reward-stars > span:nth-child(6) { --star-x: -34px; --star-y: 24px; animation-delay: 250ms; }
+
+@keyframes lesson-section-star-burst {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.2);
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--star-x)), calc(-50% + var(--star-y))) scale(1);
+  }
 }
 
 @media (max-width: 720px) {

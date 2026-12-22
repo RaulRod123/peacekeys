@@ -2,7 +2,6 @@ import { useState, useRef, useEffect, useMemo, useCallback, memo } from 'react'
 import './App.css'
 import { loadHistory, saveHistoryRecord } from './utils/historyStorage'
 import ResultsSummary from './components/ResultsSummary'
-import WORD_POOL from './data/wordPool'
 import QUOTE_POOL from './data/quotePool'
 import TYPING_LESSONS from './data/typingLessons'
 import {
@@ -28,20 +27,52 @@ const COLOR_ERROR = '#c03636'
 // HELPER FUNCTIONS
 // ========================//
 
-function generateText(length = 200) {
-  const words = []
-  for (let i = 0; i < length; i++) {
-    const prev = i === 0 ? null : words[i - 1]
-    const prev2 = i <= 1 ? null : words[i - 2]
+const POSITIVE_SENTENCES = [
+  'Take a calm breath and let each small step lead you toward a brighter tomorrow.',
+  'Offer kindness freely, because one sincere word can brighten someone else day.',
+  'Trust your effort, begin again, and give yourself room to learn.',
+  'Your steady progress matters even when growth feels quiet and hard to see.',
+  'Meet this moment with an open heart and a patient mind.',
+  'Speak to yourself with the care you would share with a dear friend.',
+  'Find hope in simple people, places, meals, and chances each day.',
+  'Keep your hands relaxed and let your thoughts move with steady purpose.',
+  'A good day can begin with one clear choice and a kind outlook.',
+  'Make room for peace, then carry that calm into the task ahead.',
+  'Help where you can and celebrate the good you see around you.',
+  'Small acts of care often make a lasting difference.',
+  'Stay curious, stay humble, and keep moving toward what matters.',
+  'Let today be a chance to be patient, useful, and brave.',
+  'Good work grows from steady habits and a willing heart.',
+  'When plans change, pause, adapt, and look for a new path.',
+  'Your best pace is the pace that lets you keep moving.',
+  'Rest when needed, then return with fresh eyes and calm focus.',
+  'Choose words that build trust and make others feel welcome.',
+  'There is strength in asking for help and wisdom in giving it.',
+  'Notice one good thing, share one good thing, and begin again.',
+  'Let kindness guide your choices and gratitude shape your outlook.',
+  'Even a hard day can hold a lesson worth keeping.',
+  'Move forward gently; steady effort has a way of adding up.',
+]
 
-    let next
-    do {
-      next = WORD_POOL[Math.floor(Math.random() * WORD_POOL.length)]
-    } while (next === prev || next === prev2)
+function generateText(length = 300) {
+  const sentences = []
+  let wordCount = 0
+  let availableSentences = []
 
-    words.push(next)
+  while (wordCount < length) {
+    if (availableSentences.length === 0) {
+      availableSentences = [...POSITIVE_SENTENCES]
+      for (let i = availableSentences.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1))
+        ;[availableSentences[i], availableSentences[j]] = [availableSentences[j], availableSentences[i]]
+      }
+    }
+    const sentence = availableSentences.shift()
+    sentences.push(sentence)
+    wordCount += sentence.split(/\s+/).length
   }
-  return words.join(' ')
+
+  return sentences.join(' ')
 }
   function generateQuoteIndex(recentQuoteIndexes = []) {
     const maxRecent = 6
@@ -172,6 +203,7 @@ function App() {
   const [feedbackStatus, setFeedbackStatus] = useState('idle')
   const [feedbackOpen, setFeedbackOpen] = useState(false)
   const [isRunning, setIsRunning] = useState(false)
+  const [hasStarted, setHasStarted] = useState(false)
   const [duration, setDuration] = useState(60)
   const [isFinished, setIsFinished] = useState(false)
   const [mode, setMode] = useState('quotes')
@@ -190,6 +222,8 @@ function App() {
   const [history, setHistory] = useState([])
   const [lessonProgress, setLessonProgress] = useState(() => loadLessonProgress())
   const [lessonResult, setLessonResult] = useState(null)
+  const [lessonRewardKeys, setLessonRewardKeys] = useState([])
+  const [lessonRewardSections, setLessonRewardSections] = useState([])
 
   const [currentQuote, setCurrentQuote] = useState(() => QUOTE_POOL[initialQuoteIndex])
   const [recentQuoteIndexes, setRecentQuoteIndexes] = useState([initialQuoteIndex])
@@ -300,7 +334,40 @@ function App() {
   }, [isRunning])
 
   useEffect(() => {
-    if (mode !== 'lessons' && time >= duration && isRunning) {
+    if (mode !== 'lessons') return
+
+    const requiredBadges = ['completion', 'perfect', 'mastery']
+    const goldKeys = Object.keys(lessonProgress.badges).filter((key) =>
+      requiredBadges.every((badge) =>
+        (lessonProgress.badges[key] || []).includes(badge)
+      )
+    )
+    const completedSections = TYPING_LESSONS
+      .map((section, sectionIndex) => {
+        const allGold = section.lessons.every((_, testIndex) =>
+          requiredBadges.every((badge) =>
+            (lessonProgress.badges[`${sectionIndex}-${testIndex}`] || []).includes(badge)
+          )
+        )
+        return allGold ? sectionIndex : null
+      })
+      .filter((sectionIndex) => sectionIndex !== null)
+
+    setLessonRewardKeys(goldKeys)
+    setLessonRewardSections(completedSections)
+  }, [mode, lessonProgress, lessonSectionIndex, lessonIndex])
+
+  useEffect(() => {
+    if (lessonRewardKeys.length === 0 && lessonRewardSections.length === 0) return
+    const timeout = window.setTimeout(() => {
+      setLessonRewardKeys([])
+      setLessonRewardSections([])
+    }, 1200)
+    return () => window.clearTimeout(timeout)
+  }, [lessonRewardKeys, lessonRewardSections])
+
+  useEffect(() => {
+    if (mode === 'words' && time >= duration && isRunning) {
       setIsRunning(false)
       setIsFinished(true)
     }
@@ -440,8 +507,9 @@ function App() {
     }
  }, [feedbackType, feedbackMessage])
 
-  const restartTest = useCallback((nextMode = mode, _options = {}) => {
+  const restartTest = useCallback((nextMode = mode, options = {}) => {
     setTime(0)
+    setHasStarted(false)
     setResultSaved(false)
     setIsRunning(false)
     setIsFinished(false)
@@ -454,7 +522,9 @@ function App() {
     setRenderWordIndex(WORDS_PER_LINE)
     
     if (nextMode === 'quotes') {
-      const nextQuoteIndex = generateOpeningQuoteIndex(recentQuoteIndexes)
+      const nextQuoteIndex = options.openingQuote
+        ? generateOpeningQuoteIndex(recentQuoteIndexes)
+        : generateQuoteIndex(recentQuoteIndexes)
       const nextQuote = QUOTE_POOL[nextQuoteIndex]
 
       setCurrentQuote(nextQuote)
@@ -470,15 +540,12 @@ function App() {
   const handleKeyDown = useCallback(
     (e) => {
       if (isFinished) {
-        if (e.key !== 'Enter' && (!isTypingKey(e.key) || e.key === 'Backspace')) return
-        e.preventDefault()
-        restartTest(mode)
-        inputRef.current?.focus()
         return
       }
       if (!isTypingKey(e.key)) return
 
       if (!isRunning) setIsRunning(true)
+      setHasStarted(true)
 
       if (e.key === 'Backspace') {
         e.preventDefault()
@@ -509,20 +576,21 @@ function App() {
         return next
       })
     },
-    [isFinished, isRunning, charsBeforeLine0, text, cursor, mode, restartTest]
+    [isFinished, isRunning, charsBeforeLine0, text, cursor]
   )
   
 
   const handleModeChange = useCallback((nextMode) => {
     setMode(nextMode)
-    restartTest(nextMode)
+    restartTest(nextMode, { openingQuote: nextMode === 'quotes' })
   }, [restartTest])
 
-  const chooseLesson = useCallback((sectionIndex, nextLessonIndex = 0) => {
+  const chooseLesson = useCallback((sectionIndex, nextLessonIndex = 0, keepStarted = false) => {
     setLessonSectionIndex(sectionIndex)
     setLessonIndex(nextLessonIndex)
     setMode('lessons')
     setTime(0)
+    setHasStarted(keepStarted)
     setResultSaved(false)
     setIsRunning(false)
     setIsFinished(false)
@@ -533,6 +601,7 @@ function App() {
     setLessonResult(null)
     setRenderWordIndex(WORDS_PER_LINE)
     setText(TYPING_LESSONS[sectionIndex].lessons[nextLessonIndex].text)
+    window.requestAnimationFrame(() => inputRef.current?.focus())
   }, [])
 
   const advanceLesson = useCallback(() => {
@@ -585,7 +654,7 @@ function App() {
                 Typing Lessons
               </button>
 
-              {mode !== 'lessons' && (
+              {mode === 'words' && (
                 <>
                   <button
                     className={duration === 30 ? 'is-active' : ''}
@@ -606,20 +675,42 @@ function App() {
                   >
                     60s
                   </button>
+
+                  <button
+                    className={duration === 180 ? 'is-active' : ''}
+                    onClick={() => {
+                      setDuration(180)
+                      restartTest()
+                    }}
+                  >
+                    3 min
+                  </button>
+
+                  <button
+                    className={duration === 300 ? 'is-active' : ''}
+                    onClick={() => {
+                      setDuration(300)
+                      restartTest()
+                    }}
+                  >
+                    5 min
+                  </button>
                 </>
               )}
             </>
           )}
 
-          {mode === 'lessons' && (
-            <button type="button" onClick={() => restartTest('lessons')}>
-              Restart Lesson
+          {hasStarted && mode !== 'lessons' && (
+            <button onClick={() => restartTest()}>
+              Restart
             </button>
           )}
 
-          <button onClick={() => restartTest()}>
-            Restart
-          </button>
+          {hasStarted && mode === 'lessons' && (
+            <button type="button" onClick={() => restartTest('lessons')}>
+              Restart Test
+            </button>
+          )}
         </div>
 
         <input
@@ -637,7 +728,10 @@ function App() {
         />
 
         {mode === 'lessons' && (
-          <section className="lesson-panel" onClick={(e) => e.stopPropagation()}>
+          <section
+            className={`lesson-panel ${hasStarted ? 'is-expanded' : ''}`}
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="lesson-heading">
               <div>
                 <span className="lesson-eyebrow">
@@ -693,19 +787,75 @@ function App() {
             )}
             <div className="lesson-map" aria-label="Typing lesson sections">
               {TYPING_LESSONS.map((section, index) => (
-                <button
-                  type="button"
+                <div
                   key={section.title}
-                  className={`${index === lessonSectionIndex ? 'is-current' : ''} ${
+                  className={`lesson-map-item ${index === lessonSectionIndex ? 'is-current' : ''} ${
                     index > highestUnlockedSection ? 'is-locked' : ''
                   }`}
-                  disabled={index > highestUnlockedSection}
-                  onClick={() => chooseLesson(index, 0)}
-                  title={index > highestUnlockedSection ? 'Complete the previous sections to unlock' : section.title}
                 >
-                  <span>{index + 1}</span>
-                  {section.title}
-                </button>
+                  <button
+                    type="button"
+                    className="lesson-map-section"
+                    disabled={index > highestUnlockedSection}
+                    onClick={() => chooseLesson(index, 0)}
+                    title={index > highestUnlockedSection ? 'Complete the previous sections to unlock' : section.title}
+                  >
+                    <span>{index + 1}</span>
+                    {section.title}
+                  </button>
+                  {index <= highestUnlockedSection && (
+                    <div
+                      className={`lesson-test-dots ${index === lessonSectionIndex ? '' : 'lesson-test-dots-preview'}`}
+                      aria-label={`${section.title} tests`}
+                    >
+                      {section.lessons.map((lesson, testIndex) => {
+                        const key = `${index}-${testIndex}`
+                        const badges = lessonProgress.badges[key] || []
+                        const earnedAllGoals = ['completion', 'perfect', 'mastery'].every((badge) =>
+                          badges.includes(badge)
+                        )
+                        const attempted = Boolean(lessonProgress.runs[key])
+                        const dotClass = `lesson-test-dot ${
+                          earnedAllGoals ? 'is-golden' : attempted ? 'is-filled' : ''
+                        } ${index === lessonSectionIndex && testIndex === lessonIndex ? 'is-current' : ''}`
+
+                        return index === lessonSectionIndex ? (
+                          <button
+                            type="button"
+                            key={lesson.title}
+                            className={dotClass}
+                            title={`${lesson.title}${earnedAllGoals ? ' — all goals completed' : attempted ? ' — attempted' : ' — not started'}`}
+                            aria-label={`Choose ${lesson.title}`}
+                            onClick={() => chooseLesson(index, testIndex, false)}
+                          >
+                            {lessonRewardKeys.includes(key) && (
+                              <span className="lesson-reward-stars" aria-hidden="true">
+                                <span>✦</span>
+                                <span>✦</span>
+                                <span>✦</span>
+                                <span>✦</span>
+                                <span>✦</span>
+                                <span>✦</span>
+                              </span>
+                            )}
+                          </button>
+                        ) : (
+                          <span key={lesson.title} className={dotClass} />
+                        )
+                      })}
+                    </div>
+                  )}
+                  {lessonRewardSections.includes(index) && (
+                    <span className="lesson-section-reward-stars" aria-hidden="true">
+                      <span>✦</span>
+                      <span>✦</span>
+                      <span>✦</span>
+                      <span>✦</span>
+                      <span>✦</span>
+                      <span>✦</span>
+                    </span>
+                  )}
+                </div>
               ))}
             </div>
           </section>
@@ -723,9 +873,9 @@ function App() {
           </div>
         )}    
     
-        {isRunning && (
+        {isRunning && mode !== 'lessons' && (
           <div className="test-timer">
-            {mode === 'lessons' ? `Lesson in progress · ${time}s` : `Time: ${duration -time}s`}
+            Time: {duration - time}s
           </div>
         )}
       

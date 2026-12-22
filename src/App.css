@@ -443,6 +443,22 @@
   color: #109cb1;
 }
 
+.next-quote-button {
+  border: 1px solid #109cb1;
+  border-radius: 999px;
+  background: #fff;
+  color: #109cb1;
+  padding: 6px 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.next-quote-only {
+  display: flex;
+  justify-content: center;
+  margin-top: 12px;
+}
+
 .bible-practice-panel {
   width: min(820px, 100%);
   margin: 10px auto 0;

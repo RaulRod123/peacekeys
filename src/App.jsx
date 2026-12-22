@@ -711,6 +711,7 @@ function App() {
               Restart Test
             </button>
           )}
+
         </div>
 
         <input
@@ -861,19 +862,31 @@ function App() {
           </section>
         )}
 
+        {mode === 'quotes' && currentQuote && !hasStarted && (
+          <div className="next-quote-only">
+            <button type="button" className="next-quote-button" onClick={() => restartTest('quotes')}>
+              Next Quote
+            </button>
+          </div>
+        )}
+
         {mode === 'quotes' && currentQuote && isFinished && (
           <div className="quote-meta">
             <span className="quote-source">
               Source: {currentQuote.source || ''}
             </span>
 
+            <button type="button" className="next-quote-button" onClick={() => restartTest('quotes')}>
+              Next Quote
+            </button>
+
             <span className="quote-author">
               Author: {currentQuote.author|| ''}
-            </span> 
+            </span>
           </div>
-        )}    
+        )}
     
-        {isRunning && mode !== 'lessons' && (
+        {isRunning && mode === 'words' && (
           <div className="test-timer">
             Time: {duration - time}s
           </div>

@@ -188,6 +188,98 @@ const TypingLines = memo(function TypingLines({ lineToRender, cursor, typed, isF
     </div>
   )
 })
+
+function ClarityGarden({ text, cursor, typed, active }) {
+  const words = text.trim().split(/\s+/).filter(Boolean)
+  const [flowerLayout] = useState(() =>
+    words.map((_, index) => ({
+      id: index,
+      x: 145 + Math.random() * 490,
+      groundY: 188 + Math.random() * 8,
+      stemHeight: 24 + Math.random() * 28,
+      color: ['#d99bb3', '#efcf70', '#c69bcf', '#e69a87', '#92b9d8', '#dba9c9'][
+        Math.floor(Math.random() * 6)
+      ],
+    }))
+  )
+
+  const wordStarts = words.map((_, index) =>
+    words
+      .slice(0, index)
+      .reduce((offset, previousWord) => offset + previousWord.length + 1, 0)
+  )
+  const wordEnds = wordStarts.map((start, index) => start + words[index].length)
+  const blossomedWords = words.filter((word, index) =>
+    cursor >= wordEnds[index] &&
+    typed.slice(wordStarts[index], wordEnds[index]).join('') === word
+  )
+
+  return (
+    <div
+      className="clarity-garden"
+      role="img"
+      aria-label={`${blossomedWords.length} of ${words.length} flowers bloomed`}
+    >
+      <svg className={`garden-scene ${active ? 'is-growing' : ''}`} viewBox="0 0 760 220" aria-hidden="true">
+        <defs>
+          <linearGradient id="gardenSky" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#dff4f4" />
+            <stop offset="1" stopColor="#fffaf0" />
+          </linearGradient>
+          <clipPath id="flowerGrowthArea">
+            <rect x="0" y="42" width="760" height="178" />
+          </clipPath>
+        </defs>
+        <rect width="760" height="220" rx="18" fill="url(#gardenSky)" />
+        <circle cx="660" cy="42" r="23" fill="#f4d98b" opacity=".72" />
+        <path d="M0 174 Q115 148 230 174 T460 166 T760 171 V220 H0Z" fill="#78a86d" />
+        <path d="M0 193 Q150 170 300 195 T590 184 T760 188 V220 H0Z" fill="#5f9661" />
+
+        <g className="garden-tree garden-tree-left">
+          <rect x="88" y="105" width="17" height="79" rx="8" fill="#79543d" />
+          <circle cx="96" cy="94" r="38" fill="#568d63" />
+          <circle cx="68" cy="112" r="24" fill="#70a871" />
+          <circle cx="126" cy="112" r="25" fill="#659b69" />
+        </g>
+
+        <g clipPath="url(#flowerGrowthArea)">
+        {flowerLayout.map((flower, index) => {
+          const grown =
+            cursor >= wordEnds[index] &&
+            typed.slice(wordStarts[index], wordEnds[index]).join('') === words[index]
+          const stemHeight = grown ? flower.stemHeight : 8
+          const flowerY = flower.groundY - stemHeight
+          return (
+            <g
+              key={flower.id}
+              className={`garden-flower ${grown ? 'is-grown' : ''}`}
+              style={{ '--flower-scale': grown ? 1 : 0.15 }}
+            >
+              {grown && (
+                <>
+                  <line x1={flower.x} y1={flower.groundY} x2={flower.x} y2={flowerY} stroke="#47784d" strokeWidth="4" strokeLinecap="round" />
+                  <ellipse cx={flower.x - 7} cy={flower.groundY - stemHeight * .32} rx="7" ry="4" fill="#70a05f" transform={`rotate(-28 ${flower.x - 7} ${flower.groundY - stemHeight * .32})`} />
+                </>
+              )}
+              <g transform={`translate(${flower.x} ${flowerY})`}>
+                <g
+                  className="garden-flower-head"
+                  style={{ transform: `scale(${grown ? 1 : 0})`, transformOrigin: '0px 0px' }}
+                >
+                  {[0, 72, 144, 216, 288].map((rotation) => (
+                    <ellipse key={rotation} cx="0" cy="-7" rx="5" ry="9" fill={flower.color} transform={`rotate(${rotation})`} />
+                  ))}
+                  <circle r="4.5" fill="#e8bd58" />
+                </g>
+              </g>
+            </g>
+          )
+        })}
+        </g>
+      </svg>
+    </div>
+  )
+}
 //=========================
 // MAIN COMPONENT
 // ========================//
@@ -728,6 +820,16 @@ function App() {
           isFinished={isFinished}
         />
 
+        {mode === 'quotes' && (
+          <ClarityGarden
+            key={text}
+            active={cursor > 0}
+            text={text}
+            cursor={cursor}
+            typed={typed}
+          />
+        )}
+
         {mode === 'lessons' && (
           <section
             className={`lesson-panel ${hasStarted ? 'is-expanded' : ''}`}
@@ -892,6 +994,7 @@ function App() {
           </div>
         )}
       
+        {mode === 'words' && (
         <section className={`history-panel ${isRunning || mode === 'lessons' ? 'history-hidden' : ''}`}>
           <h2>Stats</h2>
 
@@ -945,6 +1048,7 @@ function App() {
             </ul>
           )}
         </section>
+        )}
       
         {isFinished && mode !== 'lessons' && (
           <>

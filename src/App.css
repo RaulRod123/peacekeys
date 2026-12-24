@@ -90,10 +90,16 @@
   filter: blur(2px);
 }
 
+.typing-revealed {
+  opacity: 1;
+  filter: none;
+  transition: opacity 0.35s ease, filter 0.35s ease;
+}
+
 .clarity-garden {
   width: min(760px, 96vw);
   height: 230px;
-  margin: -14px auto 8px;
+  margin: 0 auto 8px;
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -467,14 +473,19 @@
 .quote-meta {
   margin: 12px auto 0;
   width: min(900px, 100%);
+  min-height: 32px;
+  position: relative;
   display: flex;
-  justify-content: space-between;
+  justify-content: center;
+  align-items: center;
   text-align:center;
   gap: 16px; 
   font-style: normal;
   color: #0d0e0e;  
 }
 .quote-source {
+  position: absolute;
+  left: 0;
   text-align: left;
   font-size: 16px;
   font-weight: 600;
@@ -482,6 +493,8 @@
   color: #109cb1;
 }
 .quote-author {
+  position: absolute;
+  right: 0;
   text-align: right;
   font-size: 16px;
   font-weight: 600;
@@ -497,6 +510,22 @@
   padding: 6px 12px;
   font-weight: 700;
   cursor: pointer;
+}
+
+.show-quote-button {
+  border: 1px solid rgba(16, 156, 177, 0.35);
+  border-radius: 999px;
+  background: #effafa;
+  color: #0b7180;
+  padding: 6px 12px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(16, 156, 177, 0.12);
+}
+
+.show-quote-button[aria-pressed="true"] {
+  background: #109cb1;
+  color: #fff;
 }
 
 .next-quote-only {

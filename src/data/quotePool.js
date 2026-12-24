@@ -16,7 +16,7 @@ const QUOTE_POOL = [
     source: 'Enchiridion',
   },
   {
-    text: 'To direct your thoughts to what is said. To focus the mind on what happens and what makes it happen.',
+    text: 'To direct your thoughts to what is being said. To focus the mind on what happens and what makes it happen.',
     author: 'Marcus Aurelius',
     source: 'Meditations',
   },
@@ -46,7 +46,7 @@ const QUOTE_POOL = [
     source: 'Meditations',
   },  
   {
-    text: 'Never let loyalty and kindness leave you! Tie them around your neck as a reminder. Write them deep within your heart.',
+    text: 'Never let loyalty and kindness leave you. Tie them around your neck as a reminder. Write them deep within your heart.',
     author: 'Proverbs',
     source: 'Bible',
   },  
@@ -135,7 +135,7 @@ const QUOTE_POOL = [
     source: 'Meditations',
   },
   {
-    text: 'Your ability to control your thoughts - treat it with respect. It is all that protects your mind from false perceptions - false to your nature, and that of all rational beings.',
+    text: 'Your ability to control your thoughts—treat it with respect. It is all that protects your mind from false perceptions—false to your nature and that of all rational beings.',
     author: 'Marcus Aurelius',
     source: 'Meditations',
   },
@@ -155,18 +155,18 @@ const QUOTE_POOL = [
     source: 'Meditations',
   },
   {
-    text: 'To do harm is to do yourself harm. To do an injustice is to do yourself an injustice - it degrades you.',
+    text: 'To do harm is to do yourself harm. To do an injustice is to do yourself an injustice—it degrades you.',
     author: 'Marcus Aurelius',
     source: 'Meditations',
   },
   // David Goggins//
   {
-    text: 'We are all being tested in life. While my test is different than yours, you will be tested. And how you face that test and how you overcome that test, determines the rest of your life.',
+    text: 'We are all being tested in life. While my test is different than yours, you will be tested. And how you face that test and how you overcome that test determines the rest of your life.',
     author: 'David Goggins',
     source: '',
   },
   {
-    text: 'The one mentality you must have in life is regardless of what is in front of you, you still must grind. I fail at most things I do but still, I grind.',
+    text: 'The one mentality you must have in life is regardless of what is in front of you, you still must grind. I fail at most things I do, but still, I grind.',
     author: 'David Goggins',
     source: '',
   },
@@ -185,7 +185,7 @@ const QUOTE_POOL = [
     source: '',
   },
   {
-    text: 'You have to do your best work when you are least motivated. So those days you do not want to do it; guess what you have to do? You got to suck it up and do it.',
+    text: 'You have to do your best work when you are least motivated. So those days you do not want to do it, guess what you have to do? You have to suck it up and do it.',
     author: 'David Goggins',
     source: '',
   },  
@@ -206,7 +206,7 @@ const QUOTE_POOL = [
     source: 'Kobe Bryant',
   },
   {
-    text: 'Like I would watch Magic play, I would watch Michael play. I would see them do these unbelievable things and I said you know, "Can I get to that level? I do not know but lets find out."',
+    text: 'Like I would watch Magic play, I would watch Michael play. I would see them do these unbelievable things and I said, you know, "Can I get to that level? I do not know, but let us find out."',
     author: 'Kobe Bryant',
     source: 'Video Short',
   }, 
@@ -221,7 +221,7 @@ const QUOTE_POOL = [
     source:'unknown',
   },
   {
-    text: 'Confidence and fear both require believing in something that has not happened yet. But at a certain point, you have to consider, you are choosing to be afraid.',
+    text: 'Confidence and fear both require believing in something that has not happened yet. But at a certain point, you have to consider: you are choosing to be afraid.',
     author: 'Chris Williamson',
     source: 'Modern Wisdom Podcast',
   },
@@ -241,12 +241,12 @@ const QUOTE_POOL = [
     source:'Modern Wisdom Podcast',
   },
   {
-    text: 'We must constantly look at things in a different way. Boys, you must strive to find your own voice because the longer you wait to begin, the less likely you are to find it at all.',
+    text: 'We must constantly look at things in a different way. Boys, you must strive to find your own voice, because the longer you wait to begin, the less likely you are to find it at all.',
     author:'Robin Williams',
     source:'Dead Poets Society',
   },
   {
-    text: 'So said, "Most men lead lives of quiet desperation." Do not be resigned to that.',
+    text: 'Thoreau said, "Most men lead lives of quiet desperation." Do not be resigned to that.',
     author:'Robin Williams',
     source:'Dead Poets Society',
   },
@@ -263,7 +263,7 @@ const QUOTE_POOL = [
 
   // The 48 Laws Of Power //
   {
-    text: 'Do not people talk in society of a man being a great actor? They do not mean by that that he feels, but that he excels in simulating, though he feels nothing',
+    text: 'Do people talk in society of a man being a great actor? They do not mean by that that he feels, but that he excels in simulating, though he feels nothing.',
     author: 'Denis Diderot',
     source: '48 Laws of Power' 
   },
@@ -273,7 +273,7 @@ const QUOTE_POOL = [
     source:'48 Laws of Power'
   },
   {
-    text:"The best strategy is always to be very strong; first in general, then at the decisive point... There is no higher and simpler law of strategy than that of keeping one's forces concentrated... In short the first principle is: act with the utmost concentration.",
+    text:"The best strategy is always to be very strong: first in general, then at the decisive point. There is no higher and simpler law of strategy than that of keeping one's forces concentrated. In short, the first principle is to act with the utmost concentration.",
     author:'Carl von Clausewitz',
     source:'48 Laws of Power'
   },
@@ -284,16 +284,16 @@ const QUOTE_POOL = [
   },
   {
     text:'Regard it as more courageous not to become involved in an engagement than to win in battle, and where there is already one interfering fool, take care that there shall not be two.',
-    author:'Baltasar Gracian',
+    author:'Baltasar Gracián',
     source:'48 Laws of Power'
   },
   {
-    text:'When you meet a swordsman, draw your sword: Do not recite poetry to one who is not a poet.',
+    text:'When you meet a swordsman, draw your sword. Do not recite poetry to one who is not a poet.',
     author:"CH'an Buddhist Classic",
     source:'48 Laws of Power'
   },
   {
-    text:'Solitude is dangerous to reason, without being favorable to virtue... Remember that solitary mortal is certainly luxurious, probably superstitious, and possibly mad.',
+    text:'Solitude is dangerous to reason without being favorable to virtue. Remember that a solitary mortal is certainly luxurious, probably superstitious, and possibly mad.',
     author:'Dr. Samuel Johnson',
     source:'48 Laws of Power'
   },

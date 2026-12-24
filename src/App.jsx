@@ -29,7 +29,7 @@ const COLOR_ERROR = '#c03636'
 
 const POSITIVE_SENTENCES = [
   'Take a calm breath and let each small step lead you toward a brighter tomorrow.',
-  'Offer kindness freely, because one sincere word can brighten someone else day.',
+  "Offer kindness freely, because one sincere word can brighten someone else's day.",
   'Trust your effort, begin again, and give yourself room to learn.',
   'Your steady progress matters even when growth feels quiet and hard to see.',
   'Meet this moment with an open heart and a patient mind.',
@@ -74,31 +74,24 @@ function generateText(length = 300) {
 
   return sentences.join(' ')
 }
-  function generateQuoteIndex(recentQuoteIndexes = []) {
-    const maxRecent = 6
-    const recentSet = new Set(recentQuoteIndexes.slice(-maxRecent))
-
-    if (recentSet.size >= QUOTE_POOL.length) {
-    return Math.floor(Math.random() * QUOTE_POOL.length)
-    } 
-
-  let nextIndex
-
-  do {
-    nextIndex = Math.floor(Math.random() * QUOTE_POOL.length)
-  } while (recentSet.has(nextIndex))
-  
-  return nextIndex  
+function isEligibleQuote(quote) {
+  return quote.text.trim().split(/\s+/).length > 15
 }
 
-function generateOpeningQuoteIndex(recentQuoteIndexes = []) {
-  const openingIndexes = QUOTE_POOL
-    .map((quote, index) => (quote.opening ? index : null))
+function getEligibleQuoteIndexes() {
+  return QUOTE_POOL
+    .map((quote, index) => (isEligibleQuote(quote) ? index : null))
     .filter((index) => index !== null)
+}
 
+function generateQuoteIndex(recentQuoteIndexes = []) {
+  const eligibleIndexes = getEligibleQuoteIndexes()
   const recentSet = new Set(recentQuoteIndexes)
-  const unusedIndexes = openingIndexes.filter((index) => !recentSet.has(index))
-  const choices = unusedIndexes.length > 0 ? unusedIndexes : openingIndexes
+  const unusedIndexes = eligibleIndexes.filter((index) => !recentSet.has(index))
+  const choices =
+    unusedIndexes.length > 0
+      ? unusedIndexes
+      : eligibleIndexes.filter((index) => index !== recentQuoteIndexes.at(-1))
 
   return choices[Math.floor(Math.random() * choices.length)]
 }
@@ -148,9 +141,9 @@ function deriveVisibleLines(text, currentWordIndex) {
 //=========================
 // UI SUBCOMPONENTS
 // ========================//
-const TypingLines = memo(function TypingLines({ lineToRender, cursor, typed, isFinished }) {
+const TypingLines = memo(function TypingLines({ lineToRender, cursor, typed, isFinished, revealFinished }) {
   return (
-    <div className={`typing-box ${isFinished ? 'typing-finished' : ''}`}>
+    <div className={`typing-box ${isFinished && !revealFinished ? 'typing-finished' : ''} ${isFinished && revealFinished ? 'typing-revealed' : ''}`}>
       {lineToRender.map((lineObj, lineIdx) => {
         const lineStart = lineObj.start
         const line = lineObj.text
@@ -287,7 +280,7 @@ function App() {
   // ===========================
   // STATE
   // ===========================
-  const initialQuoteIndex = useMemo(() => generateOpeningQuoteIndex([]), [])
+  const initialQuoteIndex = useMemo(() => generateQuoteIndex([]), [])
 
   const [time, setTime] = useState(0)
   const [feedbackType, setFeedbackType] = useState('general')
@@ -320,6 +313,7 @@ function App() {
   const [currentQuote, setCurrentQuote] = useState(() => QUOTE_POOL[initialQuoteIndex])
   const [recentQuoteIndexes, setRecentQuoteIndexes] = useState([initialQuoteIndex])
   const [resultSaved, setResultSaved] = useState(false)
+  const [showCompletedQuote, setShowCompletedQuote] = useState(false)
   
   const inputRef = useRef(null)
   
@@ -612,22 +606,41 @@ function App() {
     setCorrectionCount(0)
     setLessonResult(null)
     setRenderWordIndex(WORDS_PER_LINE)
+    setShowCompletedQuote(false)
     
     if (nextMode === 'quotes') {
-      const nextQuoteIndex = options.openingQuote
-        ? generateOpeningQuoteIndex(recentQuoteIndexes)
-        : generateQuoteIndex(recentQuoteIndexes)
+      const nextQuoteIndex = generateQuoteIndex(recentQuoteIndexes)
       const nextQuote = QUOTE_POOL[nextQuoteIndex]
 
       setCurrentQuote(nextQuote)
       setText(nextQuote.text)
-      setRecentQuoteIndexes((prev) => [...prev, nextQuoteIndex].slice(-6))
+      setRecentQuoteIndexes((prev) =>
+        prev.length >= getEligibleQuoteIndexes().length
+          ? [nextQuoteIndex]
+          : [...prev, nextQuoteIndex]
+      )
     } else if (nextMode === 'lessons') {
       setText(TYPING_LESSONS[lessonSectionIndex].lessons[lessonIndex].text)
     } else {
       setText(generateText())
     }
   }, [mode, recentQuoteIndexes, lessonSectionIndex, lessonIndex])
+
+  const restartCurrentQuote = useCallback(() => {
+    setTime(0)
+    setHasStarted(false)
+    setResultSaved(false)
+    setIsRunning(false)
+    setIsFinished(false)
+    setFeedbackOpen(false)
+    setCursor(0)
+    setTyped([])
+    setMistakes(0)
+    setCorrectionCount(0)
+    setRenderWordIndex(WORDS_PER_LINE)
+    setShowCompletedQuote(false)
+    setText(currentQuote.text)
+  }, [currentQuote])
 
   const handleKeyDown = useCallback(
     (e) => {
@@ -674,7 +687,7 @@ function App() {
 
   const handleModeChange = useCallback((nextMode) => {
     setMode(nextMode)
-    restartTest(nextMode, { openingQuote: nextMode === 'quotes' })
+    restartTest(nextMode)
   }, [restartTest])
 
   const chooseLesson = useCallback((sectionIndex, nextLessonIndex = 0, keepStarted = false) => {
@@ -793,7 +806,7 @@ function App() {
           )}
 
           {hasStarted && mode !== 'lessons' && (
-            <button onClick={() => restartTest()}>
+            <button onClick={() => mode === 'quotes' ? restartCurrentQuote() : restartTest()}>
               Restart
             </button>
           )}
@@ -818,7 +831,39 @@ function App() {
           cursor={cursor}
           typed={typed}
           isFinished={isFinished}
+          revealFinished={showCompletedQuote}
         />
+
+        {mode === 'quotes' && currentQuote && (
+          <div className="quote-meta">
+            {isFinished && (
+              <span className="quote-source">
+                Source: {currentQuote.source || ''}
+              </span>
+            )}
+
+            <button type="button" className="next-quote-button" onClick={() => restartTest('quotes')}>
+              Next Quote
+            </button>
+
+            {isFinished && (
+              <button
+                type="button"
+                className="show-quote-button"
+                aria-pressed={showCompletedQuote}
+                onClick={() => setShowCompletedQuote((shown) => !shown)}
+              >
+                {showCompletedQuote ? 'Hide Quote' : 'Show Quote'}
+              </button>
+            )}
+
+            {isFinished && (
+              <span className="quote-author">
+                Author: {currentQuote.author || ''}
+              </span>
+            )}
+          </div>
+        )}
 
         {mode === 'quotes' && (
           <ClarityGarden
@@ -964,30 +1009,6 @@ function App() {
           </section>
         )}
 
-        {mode === 'quotes' && currentQuote && !hasStarted && (
-          <div className="next-quote-only">
-            <button type="button" className="next-quote-button" onClick={() => restartTest('quotes')}>
-              Next Quote
-            </button>
-          </div>
-        )}
-
-        {mode === 'quotes' && currentQuote && isFinished && (
-          <div className="quote-meta">
-            <span className="quote-source">
-              Source: {currentQuote.source || ''}
-            </span>
-
-            <button type="button" className="next-quote-button" onClick={() => restartTest('quotes')}>
-              Next Quote
-            </button>
-
-            <span className="quote-author">
-              Author: {currentQuote.author|| ''}
-            </span>
-          </div>
-        )}
-    
         {isRunning && mode === 'words' && (
           <div className="test-timer">
             Time: {duration - time}s

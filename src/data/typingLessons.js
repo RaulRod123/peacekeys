@@ -13,7 +13,7 @@ const TYPING_LESSONS = [
     description: 'Add the keys above and below the home row.',
     lessons: [
       { title: 'Top row', text: 'qwerty ytrewq poiuyt tyuiop' },
-      { title: 'Bottom row', text: 'zxcvb bvcxz mn z b nm, ./;' },
+      { title: 'Bottom row', text: 'zxcvb bvcxz mn z b nm,./;' },
       { title: 'Row flow', text: 'qwerty zxcvb poiuyt bvcxz top bottom steady' },
     ],
   },
@@ -39,7 +39,7 @@ const TYPING_LESSONS = [
     title: 'Capitalization and Punctuation',
     description: 'Use Shift and punctuation with control.',
     lessons: [
-      { title: 'Capital letters', text: 'Ala, Be, Cee, Dee. Today is a good day.' },
+      { title: 'Capital letters', text: 'A, B, C, D. Today is a good day.' },
       { title: 'Punctuation', text: 'Can you help? Yes, I can! Please read this: calm, clear, and kind.' },
       { title: 'Polite notes', text: 'Hello, Maya. Thank you, Sam! Please meet me after lunch.' },
     ],
